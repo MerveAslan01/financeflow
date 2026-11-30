@@ -1,0 +1,26 @@
+name: Java CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: financeflow
+          POSTGRES_PASSWORD: financeflow
+          POSTGRES_DB: financeflow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U financeflow -d financeflow"
+          --health-interval 2s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - run: mvn --batch-mode verify
