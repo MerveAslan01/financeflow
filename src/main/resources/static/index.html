@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FinanceFlow</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <header><div><h1>FinanceFlow</h1><p>Banka simülasyonu</p></div></header>
+  <main>
+    <section aria-labelledby="accounts-heading">
+      <h2 id="accounts-heading">Hesaplar</h2>
+      <p id="accounts-status" role="status"></p>
+      <ul id="accounts"></ul>
+    </section>
+    <div class="forms">
+      <section>
+        <h2>Hesap aç</h2>
+        <form id="account-form">
+          <label>Hesap adı <input name="name" maxlength="80" required></label>
+          <label>Açılış bakiyesi (TRY) <input name="balance" inputmode="decimal" value="0.00" required></label>
+          <button>Hesap aç</button>
+          <p class="status" role="status"></p>
+        </form>
+      </section>
+      <section>
+        <h2>Transfer yap</h2>
+        <form id="transfer-form">
+          <label>Gönderen <select name="sourceId" required></select></label>
+          <label>Alıcı <select name="destinationId" required></select></label>
+          <label>Tutar (TRY) <input name="amount" inputmode="decimal" required></label>
+          <button disabled>Transfer yap</button>
+          <p class="status" role="status"></p>
+        </form>
+      </section>
+    </div>
+    <section>
+      <h2>İşlem geçmişi</h2>
+      <div class="filters">
+        <label>Hesap <select id="history-account"></select></label>
+        <label>İşlem yönü
+          <select id="direction">
+            <option value="all">Tümü</option>
+            <option value="incoming">Gelen</option>
+            <option value="outgoing">Giden</option>
+          </select>
+        </label>
+      </div>
+      <p id="history-status" role="status"></p>
+      <ul id="history"></ul>
+      <div class="pagination">
+        <button id="previous" disabled>Önceki</button>
+        <button id="next" disabled>Sonraki</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

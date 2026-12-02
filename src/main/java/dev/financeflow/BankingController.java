@@ -7,11 +7,13 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -32,7 +34,16 @@ class BankingController {
     @PostMapping("/accounts")
     @ResponseStatus(HttpStatus.CREATED)
     AccountView create(@Valid @RequestBody OpenAccount request) {
-        return AccountView.from(accounts.save(new Account(request.balance())));
+        String name = request.name() == null ? "Unnamed account" : request.name().strip();
+        if (name.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account name must not be blank");
+        }
+        return AccountView.from(accounts.save(new Account(name, request.balance())));
+    }
+
+    @GetMapping("/accounts")
+    List<AccountView> listAccounts() {
+        return accounts.findAll(Sort.by("name", "id")).stream().map(AccountView::from).toList();
     }
 
     @GetMapping("/accounts/{id}")
@@ -51,19 +62,27 @@ class BankingController {
     @GetMapping("/accounts/{id}/transfers")
     List<TransferView> history(@PathVariable UUID id,
             @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(defaultValue = "all") String direction) {
         account(id);
-        return transfers.findBySourceIdOrDestinationIdOrderByCreatedAtDescIdDesc(id, id, PageRequest.of(page, size))
-                .stream().map(TransferView::from).toList();
+        PageRequest paging = PageRequest.of(page, size);
+        List<Transfer> history = switch (direction) {
+            case "all" -> transfers.findBySourceIdOrDestinationIdOrderByCreatedAtDescIdDesc(id, id, paging);
+            case "incoming" -> transfers.findByDestinationIdOrderByCreatedAtDescIdDesc(id, paging);
+            case "outgoing" -> transfers.findBySourceIdOrderByCreatedAtDescIdDesc(id, paging);
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown transfer direction");
+        };
+        return history.stream().map(TransferView::from).toList();
     }
 
-    record OpenAccount(@NotNull @DecimalMin("0.00") @Digits(integer = 16, fraction = 2) BigDecimal balance) {}
+    record OpenAccount(@Size(max = 80) String name,
+                       @NotNull @DecimalMin("0.00") @Digits(integer = 16, fraction = 2) BigDecimal balance) {}
     record SendMoney(@NotNull UUID sourceId, @NotNull UUID destinationId,
                      @NotNull @DecimalMin("0.01") @Digits(integer = 16, fraction = 2) BigDecimal amount) {}
 
-    record AccountView(UUID id, BigDecimal balance, String currency) {
+    record AccountView(UUID id, String name, BigDecimal balance, String currency) {
         static AccountView from(Account account) {
-            return new AccountView(account.id, account.balance, "TRY");
+            return new AccountView(account.id, account.name, account.balance, "TRY");
         }
     }
 

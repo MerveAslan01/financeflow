@@ -12,22 +12,25 @@ mvn verify
 mvn spring-boot:run
 ```
 
+Open http://localhost:8080 to create named accounts, view balances, send a transfer, and filter the selected account’s history.
+
 The API binds to localhost on port 8080. Account creation supplies a simulated opening balance. The application has no authentication and is intended for local demonstrations. Configure a different PostgreSQL instance with DB_URL, DB_USER, and DB_PASSWORD.
 
 ## API
 
 | Method | Path | Input |
 | --- | --- | --- |
-| POST | /api/accounts | JSON body with a nonnegative `balance` |
+| POST | /api/accounts | JSON body with a nonnegative `balance` and optional `name` (up to 80 characters) |
+| GET | /api/accounts | Lists accounts by name |
 | GET | /api/accounts/{id} | Account ID |
 | POST | /api/transfers | `Idempotency-Key` header and JSON with `sourceId`, `destinationId`, and `amount` |
-| GET | /api/accounts/{id}/transfers | Optional zero-based `page` and `size` |
+| GET | /api/accounts/{id}/transfers | Optional zero-based `page`, `size`, and `direction` (`all`, `incoming`, or `outgoing`) |
 
 Create two accounts starting with 150.00 and 0.00 TRY. Use the returned IDs in the transfer request.
 
 ```sh
-curl -sS http://localhost:8080/api/accounts -H 'Content-Type: application/json' -d '{"balance":150.00}'
-curl -sS http://localhost:8080/api/accounts -H 'Content-Type: application/json' -d '{"balance":0.00}'
+curl -sS http://localhost:8080/api/accounts -H 'Content-Type: application/json' -d '{"name":"Daily spending","balance":150.00}'
+curl -sS http://localhost:8080/api/accounts -H 'Content-Type: application/json' -d '{"name":"Savings","balance":0.00}'
 curl -sS http://localhost:8080/api/transfers \
   -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-transfer-1' \
   -d '{"sourceId":"SOURCE_UUID","destinationId":"DESTINATION_UUID","amount":50.00}'

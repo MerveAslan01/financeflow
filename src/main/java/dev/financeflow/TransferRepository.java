@@ -9,6 +9,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface TransferRepository extends JpaRepository<Transfer, UUID> {
     Optional<Transfer> findByRequestKey(String key);
 
+    List<Transfer> findBySourceIdOrderByCreatedAtDescIdDesc(UUID sourceId, Pageable pageable);
+
+    List<Transfer> findByDestinationIdOrderByCreatedAtDescIdDesc(UUID destinationId, Pageable pageable);
+
     List<Transfer> findBySourceIdOrDestinationIdOrderByCreatedAtDescIdDesc(
             UUID sourceId, UUID destinationId, Pageable pageable);
 }

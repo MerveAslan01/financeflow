@@ -28,6 +28,42 @@ class BankingApiTest {
     TestRestTemplate http;
 
     @Test
+    void listsNamedAccountsAndFiltersTransferHistory() {
+        var created = http.postForEntity("/api/accounts",
+                Map.of("name", "  Daily spending  ", "balance", "30.00"), JsonNode.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String source = created.getBody().path("id").asText();
+        assertThat(created.getBody().path("name").asText()).isEqualTo("Daily spending");
+
+        String destination = account("0.00");
+        var listed = http.getForObject("/api/accounts", JsonNode[].class);
+        assertThat(listed).anySatisfy(entry -> {
+            assertThat(entry.path("id").asText()).isEqualTo(source);
+            assertThat(entry.path("name").asText()).isEqualTo("Daily spending");
+        });
+        assertThat(http.getForObject("/api/accounts/" + destination, JsonNode.class)
+                .path("name").asText()).isEqualTo("Unnamed account");
+        assertThat(http.postForEntity("/api/accounts", Map.of("name", " ", "balance", 0), JsonNode.class)
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        var outgoing = send("outgoing", source, destination, "10.00");
+        var incoming = send("incoming", destination, source, "2.00");
+        assertThat(outgoing.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(incoming.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        String history = "/api/accounts/" + source + "/transfers";
+        assertThat(http.getForObject(history, JsonNode[].class)).hasSize(2);
+        assertThat(http.getForObject(history + "?direction=outgoing", JsonNode[].class))
+                .containsExactly(outgoing.getBody());
+        assertThat(http.getForObject(history + "?direction=incoming", JsonNode[].class))
+                .containsExactly(incoming.getBody());
+        assertThat(http.getForObject(history + "?direction=incoming&size=1&page=1", JsonNode[].class))
+                .isEmpty();
+        assertThat(http.getForEntity(history + "?direction=unknown", JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void transfersMoneyAndReplaysTheOriginalResponse() {
         String source = account("100.00");
         String destination = account("0.00");
