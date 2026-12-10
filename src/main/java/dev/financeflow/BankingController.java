@@ -56,7 +56,9 @@ class BankingController {
     TransferView transfer(
             @RequestHeader("Idempotency-Key") @Pattern(regexp = "[A-Za-z0-9._-]{1,100}") String key,
             @Valid @RequestBody SendMoney request) {
-        return TransferView.from(service.send(key, request.sourceId(), request.destinationId(), request.amount()));
+        String description = request.description() == null ? "" : request.description().strip();
+        return TransferView.from(service.send(key, request.sourceId(), request.destinationId(),
+                request.amount(), description.isEmpty() ? null : description));
     }
 
     @GetMapping("/accounts/{id}/transfers")
@@ -78,7 +80,8 @@ class BankingController {
     record OpenAccount(@Size(max = 80) String name,
                        @NotNull @DecimalMin("0.00") @Digits(integer = 16, fraction = 2) BigDecimal balance) {}
     record SendMoney(@NotNull UUID sourceId, @NotNull UUID destinationId,
-                     @NotNull @DecimalMin("0.01") @Digits(integer = 16, fraction = 2) BigDecimal amount) {}
+                     @NotNull @DecimalMin("0.01") @Digits(integer = 16, fraction = 2) BigDecimal amount,
+                     @Size(max = 160) String description) {}
 
     record AccountView(UUID id, String name, BigDecimal balance, String currency) {
         static AccountView from(Account account) {
@@ -86,10 +89,11 @@ class BankingController {
         }
     }
 
-    record TransferView(UUID id, UUID sourceId, UUID destinationId, BigDecimal amount, Instant createdAt) {
+    record TransferView(UUID id, UUID sourceId, UUID destinationId, BigDecimal amount,
+                        Instant createdAt, String description) {
         static TransferView from(Transfer transfer) {
             return new TransferView(transfer.id, transfer.sourceId, transfer.destinationId,
-                    transfer.amount, transfer.createdAt);
+                    transfer.amount, transfer.createdAt, transfer.description);
         }
     }
 }

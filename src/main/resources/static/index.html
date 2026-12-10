@@ -31,6 +31,7 @@
           <label>Gönderen <select name="sourceId" required></select></label>
           <label>Alıcı <select name="destinationId" required></select></label>
           <label>Tutar (TRY) <input name="amount" inputmode="decimal" required></label>
+          <label>Açıklama (isteğe bağlı) <input name="description" maxlength="160"></label>
           <button disabled>Transfer yap</button>
           <p class="status" role="status"></p>
         </form>
@@ -53,6 +54,7 @@
       <div class="pagination">
         <button id="previous" disabled>Önceki</button>
         <button id="next" disabled>Sonraki</button>
+        <button id="download-history" disabled>Bu sayfayı CSV indir</button>
       </div>
     </section>
   </main>

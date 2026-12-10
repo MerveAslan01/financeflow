@@ -12,7 +12,7 @@ mvn verify
 mvn spring-boot:run
 ```
 
-Open http://localhost:8080 to create named accounts, view balances, send a transfer, and filter the selected account’s history.
+Open http://localhost:8080 to create named accounts, view balances, send a transfer, add an optional transfer description, and filter the selected account’s history. Use the CSV button to export the visible page with its current filter.
 
 The API binds to localhost on port 8080. Account creation supplies a simulated opening balance. The application has no authentication and is intended for local demonstrations. Configure a different PostgreSQL instance with DB_URL, DB_USER, and DB_PASSWORD.
 
@@ -23,7 +23,7 @@ The API binds to localhost on port 8080. Account creation supplies a simulated o
 | POST | /api/accounts | JSON body with a nonnegative `balance` and optional `name` (up to 80 characters) |
 | GET | /api/accounts | Lists accounts by name |
 | GET | /api/accounts/{id} | Account ID |
-| POST | /api/transfers | `Idempotency-Key` header and JSON with `sourceId`, `destinationId`, and `amount` |
+| POST | /api/transfers | `Idempotency-Key` header and JSON with `sourceId`, `destinationId`, `amount`, and optional `description` (up to 160 characters) |
 | GET | /api/accounts/{id}/transfers | Optional zero-based `page`, `size`, and `direction` (`all`, `incoming`, or `outgoing`) |
 
 Create two accounts starting with 150.00 and 0.00 TRY. Use the returned IDs in the transfer request.

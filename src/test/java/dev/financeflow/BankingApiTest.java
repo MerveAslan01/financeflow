@@ -64,6 +64,34 @@ class BankingApiTest {
     }
 
     @Test
+    void savesAndReplaysTransferDescription() {
+        String source = account("30.00");
+        String destination = account("0.00");
+        var headers = new HttpHeaders();
+        headers.set("Idempotency-Key", testRun + "-description");
+        Map<String, Object> body = new java.util.HashMap<>(Map.of(
+                "sourceId", source, "destinationId", destination, "amount", "10.00",
+                "description", "  Birikim için  "));
+        var created = http.postForEntity("/api/transfers", new HttpEntity<>(body, headers), JsonNode.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(created.getBody().path("description").asText()).isEqualTo("Birikim için");
+
+        body.put("description", "Birikim için");
+        assertThat(http.postForEntity("/api/transfers", new HttpEntity<>(body, headers), JsonNode.class).getBody())
+                .isEqualTo(created.getBody());
+        body.put("description", "Different");
+        assertThat(http.postForEntity("/api/transfers", new HttpEntity<>(body, headers), JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        body.put("description", "x".repeat(161));
+        assertThat(http.postForEntity("/api/transfers", new HttpEntity<>(body, headers), JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        assertThat(http.getForObject("/api/accounts/" + destination + "/transfers?direction=incoming",
+                JsonNode[].class)).containsExactly(created.getBody());
+        assertThat(balance(source)).isEqualByComparingTo("20.00");
+    }
+
+    @Test
     void transfersMoneyAndReplaysTheOriginalResponse() {
         String source = account("100.00");
         String destination = account("0.00");

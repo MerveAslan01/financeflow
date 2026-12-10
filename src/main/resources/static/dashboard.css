@@ -23,7 +23,7 @@ button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid #287963; outline-offset: 2px; }
 ul { list-style: none; margin: 0; padding: 0; }
 li { padding: .75rem 0; border-bottom: 1px solid #e0ebe6; overflow-wrap: anywhere; }
-.pagination { display: flex; gap: .5rem; margin-top: .8rem; }
+.pagination { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 [role="status"]:not(:empty) { margin: .6rem 0; }
 .error { color: #a12823; }
 @media (max-width: 40rem) { .forms, .filters { grid-template-columns: 1fr; } }

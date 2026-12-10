@@ -10,12 +10,14 @@ const accountsStatus = document.querySelector('#accounts-status');
 const historyStatus = document.querySelector('#history-status');
 const previous = document.querySelector('#previous');
 const next = document.querySelector('#next');
+const downloadHistory = document.querySelector('#download-history');
 const pageSize = 20;
 const currency = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 const date = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
 
 let accounts = [];
 let page = 0;
+let historyRows = [];
 let historyRequest;
 let pendingTransfer;
 let submittingTransfer = false;
@@ -79,7 +81,11 @@ async function loadHistory() {
   const { signal } = historyRequest;
   const id = historyAccount.value;
   const currentPage = page;
-  if (currentPage === 0) historyList.replaceChildren();
+  if (currentPage === 0) {
+    historyRows = [];
+    historyList.replaceChildren();
+  }
+  downloadHistory.disabled = true;
   previous.disabled = true;
   next.disabled = true;
   status(historyStatus, id ? 'İşlemler yükleniyor…' : 'İşlemleri görmek için hesap seçin.');
@@ -93,14 +99,20 @@ async function loadHistory() {
       page = currentPage - 1;
       status(historyStatus, 'Son sayfaya ulaştınız.');
       previous.disabled = page === 0;
+      downloadHistory.disabled = !historyRows.length;
       return;
     }
     const names = new Map(accounts.map(account => [account.id, account.name]));
-    historyList.replaceChildren(...transfers.map(transfer => {
+    historyRows = transfers.map(transfer => {
       const incoming = transfer.destinationId === id;
       const other = incoming ? transfer.sourceId : transfer.destinationId;
-      return listItem(`${incoming ? 'Gelen' : 'Giden'} · ${names.get(other) ?? other} · ${currency.format(transfer.amount)} · ${date.format(new Date(transfer.createdAt))}`);
-    }));
+      return { direction: incoming ? 'Gelen' : 'Giden', other: names.get(other) ?? other,
+        amount: transfer.amount, createdAt: transfer.createdAt, description: transfer.description ?? '' };
+    });
+    historyList.replaceChildren(...historyRows.map(row =>
+      listItem([row.direction, row.other, currency.format(row.amount),
+        date.format(new Date(row.createdAt)), row.description].filter(Boolean).join(' · '))));
+    downloadHistory.disabled = !historyRows.length;
     status(historyStatus, transfers.length ? `Sayfa ${currentPage + 1}` : 'Bu filtreye uyan işlem yok.');
     previous.disabled = currentPage === 0;
     next.disabled = transfers.length < pageSize;
@@ -164,7 +176,8 @@ transferForm.addEventListener('submit', async event => {
   button.disabled = true;
   try {
     const body = { sourceId: source.value, destinationId: destination.value,
-      amount: amount(transferForm.elements.amount.value) };
+      amount: amount(transferForm.elements.amount.value),
+      description: transferForm.elements.description.value.trim() };
     if (Number(body.amount) === 0) throw new Error('Transfer tutarı sıfırdan büyük olmalı.');
     const signature = JSON.stringify(body);
     if (pendingTransfer?.signature !== signature) {
@@ -173,6 +186,7 @@ transferForm.addEventListener('submit', async event => {
     await post('/api/transfers', body, { 'Idempotency-Key': pendingTransfer.key });
     pendingTransfer = undefined;
     transferForm.elements.amount.value = '';
+    transferForm.elements.description.value = '';
     status(message, 'Transfer tamamlandı.');
     await loadAccounts();
     await resetHistory();
@@ -183,6 +197,26 @@ transferForm.addEventListener('submit', async event => {
     submittingTransfer = false;
     button.disabled = accounts.length < 2;
   }
+});
+
+function csvCell(value) {
+  const text = String(value);
+  // Prevent user-entered text from being evaluated as a spreadsheet formula.
+  const safe = /^[\t\r\n]|^\s*[=+@-]/.test(text) ? "'" + text : text;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+downloadHistory.addEventListener('click', () => {
+  const columns = ['Yön', 'Karşı hesap', 'Tutar (TRY)', 'Tarih (UTC)', 'Açıklama'];
+  const values = historyRows.map(row =>
+    [row.direction, row.other, String(row.amount).replace('.', ','), row.createdAt, row.description]);
+  const csv = [columns, ...values].map(row => row.map(csvCell).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `financeflow-${historyAccount.value.slice(0, 8)}-${direction.value}-${page + 1}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 source.addEventListener('change', updateDestination);

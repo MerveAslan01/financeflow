@@ -1,6 +1,7 @@
 package dev.financeflow;
 
 import java.math.BigDecimal;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -24,24 +25,24 @@ class TransferService {
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
-    Transfer send(String key, UUID sourceId, UUID destinationId, BigDecimal amount) {
+    Transfer send(String key, UUID sourceId, UUID destinationId, BigDecimal amount, String description) {
         if (sourceId.equals(destinationId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Accounts must differ");
         }
         try {
-            return transaction.execute(status -> post(key, sourceId, destinationId, amount));
+            return transaction.execute(status -> post(key, sourceId, destinationId, amount, description));
         } catch (DataIntegrityViolationException failure) {
             // A competing request may have committed the key while this transaction was posting.
             return transfers.findByRequestKey(key)
-                    .map(existing -> replay(existing, sourceId, destinationId, amount))
+                    .map(existing -> replay(existing, sourceId, destinationId, amount, description))
                     .orElseThrow(() -> failure);
         }
     }
 
-    private Transfer post(String key, UUID sourceId, UUID destinationId, BigDecimal amount) {
+    private Transfer post(String key, UUID sourceId, UUID destinationId, BigDecimal amount, String description) {
         var existing = transfers.findByRequestKey(key);
         if (existing.isPresent()) {
-            return replay(existing.get(), sourceId, destinationId, amount);
+            return replay(existing.get(), sourceId, destinationId, amount, description);
         }
 
         // Every transfer locks both accounts in the same order, even for opposite directions.
@@ -53,7 +54,7 @@ class TransferService {
 
         existing = transfers.findByRequestKey(key);
         if (existing.isPresent()) {
-            return replay(existing.get(), sourceId, destinationId, amount);
+            return replay(existing.get(), sourceId, destinationId, amount, description);
         }
         if (source.balance.compareTo(amount) < 0) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient balance");
@@ -64,7 +65,7 @@ class TransferService {
         }
         source.balance = source.balance.subtract(amount);
         destination.balance = creditedBalance;
-        return transfers.saveAndFlush(new Transfer(key, sourceId, destinationId, amount));
+        return transfers.saveAndFlush(new Transfer(key, sourceId, destinationId, amount, description));
     }
 
     private Account lock(UUID id) {
@@ -72,9 +73,10 @@ class TransferService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
     }
 
-    private Transfer replay(Transfer existing, UUID sourceId, UUID destinationId, BigDecimal amount) {
+    private Transfer replay(Transfer existing, UUID sourceId, UUID destinationId, BigDecimal amount, String description) {
         if (!existing.sourceId.equals(sourceId) || !existing.destinationId.equals(destinationId)
-                || existing.amount.compareTo(amount) != 0) {
+                || existing.amount.compareTo(amount) != 0
+                || !Objects.equals(existing.description, description)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency key already used for a different transfer");
         }
         return existing;
