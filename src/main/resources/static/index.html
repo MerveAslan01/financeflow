@@ -12,6 +12,7 @@
   <main>
     <section aria-labelledby="accounts-heading">
       <h2 id="accounts-heading">Hesaplar</h2>
+      <label>Hesap adına göre ara <input id="account-search" type="search"></label>
       <p id="accounts-status" role="status"></p>
       <ul id="accounts"></ul>
     </section>
@@ -48,6 +49,10 @@
             <option value="outgoing">Giden</option>
           </select>
         </label>
+      </div>
+      <div class="filters date-filters">
+        <label>Başlangıç tarihi <input id="history-from" type="date"></label>
+        <label>Bitiş tarihi <input id="history-to" type="date"></label>
       </div>
       <p id="history-status" role="status"></p>
       <ul id="history"></ul>

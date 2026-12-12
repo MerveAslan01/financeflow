@@ -3,6 +3,9 @@ const transferForm = document.querySelector('#transfer-form');
 const source = transferForm.elements.sourceId;
 const destination = transferForm.elements.destinationId;
 const historyAccount = document.querySelector('#history-account');
+const accountSearch = document.querySelector('#account-search');
+const historyFrom = document.querySelector('#history-from');
+const historyTo = document.querySelector('#history-to');
 const direction = document.querySelector('#direction');
 const accountsList = document.querySelector('#accounts');
 const historyList = document.querySelector('#history');
@@ -13,9 +16,10 @@ const next = document.querySelector('#next');
 const downloadHistory = document.querySelector('#download-history');
 const pageSize = 20;
 const currency = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
-const date = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+const date = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Istanbul' });
 
 let accounts = [];
+let accountsLoaded = false;
 let page = 0;
 let historyRows = [];
 let historyRequest;
@@ -60,12 +64,21 @@ function updateDestination() {
   updateOptions(destination, accounts.filter(account => account.id !== source.value));
 }
 
+function renderAccounts() {
+  if (!accountsLoaded) return;
+  const query = accountSearch.value.trim().normalize('NFC').toLocaleLowerCase('tr-TR');
+  const matchesName = name => name.normalize('NFC').toLocaleLowerCase('tr-TR').includes(query);
+  const visible = accounts.filter(account => matchesName(account.name));
+  accountsList.replaceChildren(...visible.map(account =>
+    listItem(`${account.name} · ${account.id.slice(0, 8)} · ${currency.format(account.balance)}`)));
+  status(accountsStatus, visible.length ? '' : accounts.length ? 'Aramaya uyan hesap yok.' : 'Henüz hesap yok.');
+}
+
 async function loadAccounts() {
   try {
     accounts = await request('/api/accounts');
-    accountsList.replaceChildren(...accounts.map(account =>
-      listItem(`${account.name} · ${account.id.slice(0, 8)} · ${currency.format(account.balance)}`)));
-    status(accountsStatus, accounts.length ? '' : 'Henüz hesap yok.');
+    accountsLoaded = true;
+    renderAccounts();
     updateOptions(source, accounts);
     updateDestination();
     updateOptions(historyAccount, accounts, accounts[0]?.id ?? '');
@@ -92,6 +105,12 @@ async function loadHistory() {
   if (!id) return;
 
   const query = new URLSearchParams({ page: currentPage, size: pageSize, direction: direction.value });
+  if (historyFrom.value && historyTo.value && historyFrom.value > historyTo.value) {
+    status(historyStatus, 'Başlangıç tarihi bitiş tarihinden sonra olamaz.', true);
+    return;
+  }
+  if (historyFrom.value) query.set('from', historyFrom.value);
+  if (historyTo.value) query.set('to', historyTo.value);
   try {
     const transfers = await request(`/api/accounts/${id}/transfers?${query}`, { signal });
     if (signal.aborted) return;
@@ -222,6 +241,9 @@ downloadHistory.addEventListener('click', () => {
 source.addEventListener('change', updateDestination);
 historyAccount.addEventListener('change', resetHistory);
 direction.addEventListener('change', resetHistory);
+historyFrom.addEventListener('change', resetHistory);
+historyTo.addEventListener('change', resetHistory);
+accountSearch.addEventListener('input', renderAccounts);
 previous.addEventListener('click', () => { page -= 1; loadHistory(); });
 next.addEventListener('click', () => { page += 1; loadHistory(); });
 

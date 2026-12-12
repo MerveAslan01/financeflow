@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class BankingApiTest {
@@ -26,6 +28,9 @@ class BankingApiTest {
 
     @Autowired
     TestRestTemplate http;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Test
     void listsNamedAccountsAndFiltersTransferHistory() {
@@ -61,6 +66,36 @@ class BankingApiTest {
                 .isEmpty();
         assertThat(http.getForEntity(history + "?direction=unknown", JsonNode.class).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void filtersByInclusiveIstanbulDatesBeforePaginating() {
+        String source = account("30.00");
+        String destination = account("30.00");
+        var first = send("date-first", source, destination, "1.00").getBody().path("id").asText();
+        var last = send("date-last", destination, source, "1.00").getBody().path("id").asText();
+        var next = send("date-next", source, destination, "1.00").getBody().path("id").asText();
+        jdbc.update("update transfer set created_at = ? where id = cast(? as uuid)",
+                OffsetDateTime.parse("2026-12-09T21:00:00Z"), first);
+        jdbc.update("update transfer set created_at = ? where id = cast(? as uuid)",
+                OffsetDateTime.parse("2026-12-10T20:59:59.999999Z"), last);
+        jdbc.update("update transfer set created_at = ? where id = cast(? as uuid)",
+                OffsetDateTime.parse("2026-12-10T21:00:00Z"), next);
+
+        String history = "/api/accounts/" + source + "/transfers";
+        String range = history + "?from=2026-12-10&to=2026-12-10";
+        assertThat(http.getForObject(range + "&size=1", JsonNode[].class))
+                .extracting(row -> row.path("id").asText()).containsExactly(last);
+        assertThat(http.getForObject(range + "&size=1&page=1", JsonNode[].class))
+                .extracting(row -> row.path("id").asText()).containsExactly(first);
+        assertThat(http.getForObject(range + "&direction=outgoing", JsonNode[].class))
+                .extracting(row -> row.path("id").asText()).containsExactly(first);
+        assertThat(http.getForObject(history + "?from=2026-12-11", JsonNode[].class))
+                .extracting(row -> row.path("id").asText()).containsExactly(next);
+        assertThat(http.getForObject(history + "?to=2026-12-10", JsonNode[].class))
+                .extracting(row -> row.path("id").asText()).containsExactly(last, first);
+        assertThat(http.getForEntity(history + "?from=2026-12-11&to=2026-12-10", JsonNode.class)
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
