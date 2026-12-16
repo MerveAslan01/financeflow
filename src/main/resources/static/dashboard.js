@@ -3,6 +3,8 @@ const transferForm = document.querySelector('#transfer-form');
 const source = transferForm.elements.sourceId;
 const destination = transferForm.elements.destinationId;
 const historyAccount = document.querySelector('#history-account');
+const accountSort = document.querySelector('#account-sort');
+const clearHistoryFilters = document.querySelector('#clear-history-filters');
 const accountSearch = document.querySelector('#account-search');
 const historySearchForm = document.querySelector('#history-search-form');
 const historySearch = document.querySelector('#history-search');
@@ -68,11 +70,24 @@ function updateDestination() {
   updateOptions(destination, accounts.filter(account => account.id !== source.value));
 }
 
+function balanceInKurus(balance) {
+  const [whole, fraction = ''] = String(balance).split('.');
+  return BigInt(whole + fraction.padEnd(2, '0'));
+}
+
 function renderAccounts() {
   if (!accountsLoaded) return;
   const query = accountSearch.value.trim().normalize('NFC').toLocaleLowerCase('tr-TR');
   const matchesName = name => name.normalize('NFC').toLocaleLowerCase('tr-TR').includes(query);
   const visible = accounts.filter(account => matchesName(account.name));
+  if (accountSort.value !== 'name') {
+    const order = accountSort.value === 'balance-desc' ? -1 : 1;
+    visible.sort((left, right) => {
+      const a = balanceInKurus(left.balance);
+      const b = balanceInKurus(right.balance);
+      return a === b ? 0 : (a < b ? -order : order);
+    });
+  }
   accountsList.replaceChildren(...visible.map(account =>
     listItem(`${account.name} · ${account.id.slice(0, 8)} · ${currency.format(account.balance)}`)));
   status(accountsStatus, visible.length ? '' : accounts.length ? 'Aramaya uyan hesap yok.' : 'Henüz hesap yok.');
@@ -266,6 +281,15 @@ historySearchForm.addEventListener('submit', event => {
   descriptionFilter = historySearch.value.trim();
   resetHistory();
 });
+clearHistoryFilters.addEventListener('click', () => {
+  direction.value = 'all';
+  historyFrom.value = '';
+  historyTo.value = '';
+  historySearch.value = '';
+  descriptionFilter = '';
+  return resetHistory();
+});
+accountSort.addEventListener('change', renderAccounts);
 source.addEventListener('change', updateDestination);
 historyAccount.addEventListener('change', resetHistory);
 direction.addEventListener('change', resetHistory);

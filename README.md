@@ -12,7 +12,7 @@ mvn verify
 mvn spring-boot:run
 ```
 
-Open http://localhost:8080 to create named accounts, view balances, send a transfer, add an optional transfer description, and filter the selected account’s history by direction, date in Istanbul time, and text in the transfer description. Copy a transfer ID directly from its history row. Use the account search field to narrow the account list by name. Use the CSV button to export the visible page with its current filter.
+Open http://localhost:8080 to create named accounts, view balances, send a transfer, add an optional transfer description, and filter the selected account’s history by direction, date in Istanbul time, and text in the transfer description. Copy a transfer ID directly from its history row. Use the account search field to narrow the account list by name and sort it by balance. Clear all history filters at once while keeping the selected account. Use the CSV button to export the visible page with its current filter.
 
 The API binds to localhost on port 8080. Account creation supplies a simulated opening balance. The application has no authentication and is intended for local demonstrations. Configure a different PostgreSQL instance with DB_URL, DB_USER, and DB_PASSWORD.
 
