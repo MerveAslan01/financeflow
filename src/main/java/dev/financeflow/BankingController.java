@@ -72,7 +72,8 @@ class BankingController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "all") String direction,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Size(max = 160) String description) {
         account(id);
         if ((from != null && (from.getYear() < 1 || from.getYear() > 9999))
                 || (to != null && (to.getYear() < 1 || to.getYear() > 9999))) {
@@ -95,6 +96,11 @@ class BankingController {
         if (to != null) {
             Instant end = to.plusDays(1).atStartOfDay(HISTORY_ZONE).toInstant();
             filter = filter.and((root, query, cb) -> cb.lessThan(root.get("createdAt"), end));
+        }
+        if (description != null && !description.isBlank()) {
+            String term = description.strip();
+            filter = filter.and((root, query, cb) -> cb.gt(
+                    cb.locate(cb.lower(root.get("description")), cb.lower(cb.literal(term))), 0));
         }
         PageRequest paging = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         return transfers.findBy(filter, query -> query.slice(paging)).stream().map(TransferView::from).toList();

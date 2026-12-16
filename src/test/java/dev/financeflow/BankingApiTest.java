@@ -123,6 +123,13 @@ class BankingApiTest {
 
         assertThat(http.getForObject("/api/accounts/" + destination + "/transfers?direction=incoming",
                 JsonNode[].class)).containsExactly(created.getBody());
+        String history = "/api/accounts/" + destination + "/transfers";
+        assertThat(http.getForObject(history + "?direction=incoming&description=BIRIKIM&size=1",
+                JsonNode[].class)).containsExactly(created.getBody());
+        assertThat(http.getForObject(history + "?direction=outgoing&description=BIRIKIM",
+                JsonNode[].class)).isEmpty();
+        assertThat(http.getForObject(history + "?description={term}", JsonNode[].class, "%"))
+                .isEmpty();
         assertThat(balance(source)).isEqualByComparingTo("20.00");
     }
 

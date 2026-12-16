@@ -28,3 +28,4 @@ li { padding: .75rem 0; border-bottom: 1px solid #e0ebe6; overflow-wrap: anywher
 .error { color: #a12823; }
 @media (max-width: 40rem) { .forms, .filters { grid-template-columns: 1fr; } }
 .date-filters { margin-top: .75rem; }
+.copy-transfer { display: block; margin-top: .45rem; font-size: .875rem; }

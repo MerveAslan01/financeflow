@@ -54,6 +54,11 @@
         <label>Başlangıç tarihi <input id="history-from" type="date"></label>
         <label>Bitiş tarihi <input id="history-to" type="date"></label>
       </div>
+      <form id="history-search-form" class="date-filters" role="search" aria-label="İşlem geçmişinde ara">
+        <label>İşlem açıklamasında ara <input id="history-search" type="search" maxlength="160"></label>
+        <button>Ara</button>
+      </form>
+      <p id="copy-status" role="status"></p>
       <p id="history-status" role="status"></p>
       <ul id="history"></ul>
       <div class="pagination">

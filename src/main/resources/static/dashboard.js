@@ -4,6 +4,9 @@ const source = transferForm.elements.sourceId;
 const destination = transferForm.elements.destinationId;
 const historyAccount = document.querySelector('#history-account');
 const accountSearch = document.querySelector('#account-search');
+const historySearchForm = document.querySelector('#history-search-form');
+const historySearch = document.querySelector('#history-search');
+const copyStatus = document.querySelector('#copy-status');
 const historyFrom = document.querySelector('#history-from');
 const historyTo = document.querySelector('#history-to');
 const direction = document.querySelector('#direction');
@@ -22,6 +25,7 @@ let accounts = [];
 let accountsLoaded = false;
 let page = 0;
 let historyRows = [];
+let descriptionFilter = '';
 let historyRequest;
 let pendingTransfer;
 let submittingTransfer = false;
@@ -98,6 +102,7 @@ async function loadHistory() {
     historyRows = [];
     historyList.replaceChildren();
   }
+  status(copyStatus, '');
   downloadHistory.disabled = true;
   previous.disabled = true;
   next.disabled = true;
@@ -109,6 +114,7 @@ async function loadHistory() {
     status(historyStatus, 'Başlangıç tarihi bitiş tarihinden sonra olamaz.', true);
     return;
   }
+  if (descriptionFilter) query.set('description', descriptionFilter);
   if (historyFrom.value) query.set('from', historyFrom.value);
   if (historyTo.value) query.set('to', historyTo.value);
   try {
@@ -125,12 +131,10 @@ async function loadHistory() {
     historyRows = transfers.map(transfer => {
       const incoming = transfer.destinationId === id;
       const other = incoming ? transfer.sourceId : transfer.destinationId;
-      return { direction: incoming ? 'Gelen' : 'Giden', other: names.get(other) ?? other,
+      return { id: transfer.id, direction: incoming ? 'Gelen' : 'Giden', other: names.get(other) ?? other,
         amount: transfer.amount, createdAt: transfer.createdAt, description: transfer.description ?? '' };
     });
-    historyList.replaceChildren(...historyRows.map(row =>
-      listItem([row.direction, row.other, currency.format(row.amount),
-        date.format(new Date(row.createdAt)), row.description].filter(Boolean).join(' · '))));
+    historyList.replaceChildren(...historyRows.map(historyItem));
     downloadHistory.disabled = !historyRows.length;
     status(historyStatus, transfers.length ? `Sayfa ${currentPage + 1}` : 'Bu filtreye uyan işlem yok.');
     previous.disabled = currentPage === 0;
@@ -141,6 +145,25 @@ async function loadHistory() {
       previous.disabled = currentPage === 0;
     }
   }
+}
+
+function historyItem(row) {
+  const item = listItem([row.direction, row.other, currency.format(row.amount),
+    date.format(new Date(row.createdAt)), row.description].filter(Boolean).join(' · '));
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'copy-transfer';
+  button.textContent = 'İşlem kimliğini kopyala';
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(row.id);
+      status(copyStatus, 'İşlem kimliği kopyalandı.');
+    } catch {
+      status(copyStatus, `Kopyalanamadı. İşlem kimliği: ${row.id}`, true);
+    }
+  });
+  item.append(button);
+  return item;
 }
 
 function resetHistory() {
@@ -238,6 +261,11 @@ downloadHistory.addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+historySearchForm.addEventListener('submit', event => {
+  event.preventDefault();
+  descriptionFilter = historySearch.value.trim();
+  resetHistory();
+});
 source.addEventListener('change', updateDestination);
 historyAccount.addEventListener('change', resetHistory);
 direction.addEventListener('change', resetHistory);
