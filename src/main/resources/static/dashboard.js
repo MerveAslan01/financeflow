@@ -9,6 +9,7 @@ const accountSearch = document.querySelector('#account-search');
 const historySearchForm = document.querySelector('#history-search-form');
 const historySearch = document.querySelector('#history-search');
 const copyStatus = document.querySelector('#copy-status');
+const historySort = document.querySelector('#history-sort');
 const historyFrom = document.querySelector('#history-from');
 const historyTo = document.querySelector('#history-to');
 const direction = document.querySelector('#direction');
@@ -124,7 +125,8 @@ async function loadHistory() {
   status(historyStatus, id ? 'İşlemler yükleniyor…' : 'İşlemleri görmek için hesap seçin.');
   if (!id) return;
 
-  const query = new URLSearchParams({ page: currentPage, size: pageSize, direction: direction.value });
+  const query = new URLSearchParams({ page: currentPage, size: pageSize, direction: direction.value,
+    sort: historySort.value });
   if (historyFrom.value && historyTo.value && historyFrom.value > historyTo.value) {
     status(historyStatus, 'Başlangıç tarihi bitiş tarihinden sonra olamaz.', true);
     return;
@@ -264,9 +266,9 @@ function csvCell(value) {
 }
 
 downloadHistory.addEventListener('click', () => {
-  const columns = ['Yön', 'Karşı hesap', 'Tutar (TRY)', 'Tarih (UTC)', 'Açıklama'];
+  const columns = ['Yön', 'Karşı hesap', 'Tutar (TRY)', 'Tarih (UTC)', 'Açıklama', 'İşlem kimliği'];
   const values = historyRows.map(row =>
-    [row.direction, row.other, String(row.amount).replace('.', ','), row.createdAt, row.description]);
+    [row.direction, row.other, String(row.amount).replace('.', ','), row.createdAt, row.description, row.id]);
   const csv = [columns, ...values].map(row => row.map(csvCell).join(';')).join('\r\n');
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
@@ -283,6 +285,7 @@ historySearchForm.addEventListener('submit', event => {
 });
 clearHistoryFilters.addEventListener('click', () => {
   direction.value = 'all';
+  historySort.value = 'newest';
   historyFrom.value = '';
   historyTo.value = '';
   historySearch.value = '';
@@ -293,6 +296,7 @@ accountSort.addEventListener('change', renderAccounts);
 source.addEventListener('change', updateDestination);
 historyAccount.addEventListener('change', resetHistory);
 direction.addEventListener('change', resetHistory);
+historySort.addEventListener('change', resetHistory);
 historyFrom.addEventListener('change', resetHistory);
 historyTo.addEventListener('change', resetHistory);
 accountSearch.addEventListener('input', renderAccounts);

@@ -99,6 +99,24 @@ class BankingApiTest {
     }
 
     @Test
+    void sortsByAmountBeforePaginating() {
+        String source = account("30.00");
+        String destination = account("0.00");
+        var higher = send("sort-high", source, destination, "10.00").getBody().path("id").asText();
+        var lower = send("sort-low", source, destination, "2.00").getBody().path("id").asText();
+
+        String history = "/api/accounts/" + destination + "/transfers?direction=incoming";
+        assertThat(http.getForObject(history + "&size=1", JsonNode[].class))
+                .extracting(row -> row.path("id").asText()).containsExactly(lower);
+        assertThat(http.getForObject(history + "&sort=amount-desc&size=1", JsonNode[].class))
+                .extracting(row -> row.path("id").asText()).containsExactly(higher);
+        assertThat(http.getForObject(history + "&sort=amount-asc", JsonNode[].class))
+                .extracting(row -> row.path("id").asText()).containsExactly(lower, higher);
+        assertThat(http.getForEntity(history + "&sort=invalid", JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void savesAndReplaysTransferDescription() {
         String source = account("30.00");
         String destination = account("0.00");

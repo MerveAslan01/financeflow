@@ -73,7 +73,8 @@ class BankingController {
             @RequestParam(defaultValue = "all") String direction,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) @Size(max = 160) String description) {
+            @RequestParam(required = false) @Size(max = 160) String description,
+            @RequestParam(defaultValue = "newest") String sort) {
         account(id);
         if ((from != null && (from.getYear() < 1 || from.getYear() > 9999))
                 || (to != null && (to.getYear() < 1 || to.getYear() > 9999))) {
@@ -102,7 +103,14 @@ class BankingController {
             filter = filter.and((root, query, cb) -> cb.gt(
                     cb.locate(cb.lower(root.get("description")), cb.lower(cb.literal(term))), 0));
         }
-        PageRequest paging = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        Sort newestFirst = Sort.by(Sort.Direction.DESC, "createdAt", "id");
+        Sort order = switch (sort) {
+            case "newest" -> newestFirst;
+            case "amount-desc" -> Sort.by(Sort.Direction.DESC, "amount").and(newestFirst);
+            case "amount-asc" -> Sort.by(Sort.Direction.ASC, "amount").and(newestFirst);
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown transfer sort order");
+        };
+        PageRequest paging = PageRequest.of(page, size, order);
         return transfers.findBy(filter, query -> query.slice(paging)).stream().map(TransferView::from).toList();
     }
 

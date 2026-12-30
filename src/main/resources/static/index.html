@@ -62,6 +62,13 @@
       <div class="filters date-filters">
         <label>Başlangıç tarihi <input id="history-from" type="date"></label>
         <label>Bitiş tarihi <input id="history-to" type="date"></label>
+        <label>İşlem sıralaması
+          <select id="history-sort">
+            <option value="newest">En yeni işlem</option>
+            <option value="amount-desc">En yüksek tutar</option>
+            <option value="amount-asc">En düşük tutar</option>
+          </select>
+        </label>
       </div>
       <form id="history-search-form" class="date-filters" role="search" aria-label="İşlem geçmişinde ara">
         <label>İşlem açıklamasında ara <input id="history-search" type="search" maxlength="160"></label>
